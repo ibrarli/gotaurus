@@ -383,4 +383,4 @@ When you're done, run `gofmt -l .`, `go vet ./...` and `go test -race ./...`, th
 
 ---
 
-**Next lesson:** Configuration and `.env` files, so apps can read settings like Laravel's `config()` and `env()`.
+**Next lesson:** [Configuration](02-configuration.md): `.env` files, so apps can read settings like Laravel's `config()` and `env()`.

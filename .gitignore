@@ -11,9 +11,10 @@
 *.out
 coverage.*
 
-# Local environment
+# Local environment (example files are shared, real ones are not)
 .env
 .env.*
+!.env.example
 
 # Editors and OS
 .idea/

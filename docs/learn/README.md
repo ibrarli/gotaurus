@@ -7,6 +7,7 @@ You'll get the most out of them if you know basic Go: variables, functions, stru
 | Lesson | What you'll learn |
 |---|---|
 | [1. The foundation](01-foundation.md) | `http.Handler`, routing, the Context, errors, middleware, graceful shutdown and testing |
-| 2. Configuration *(coming next)* | Reading settings and `.env` files, like Laravel's `config()` and `env()` |
+| [2. Configuration](02-configuration.md) | `.env` files, a small parser, reflection and struct tags, and debug mode |
+| 3. Validation *(coming next)* | Checking user input with Laravel-style rules |
 
 Each lesson ends with exercises. Solving them is a great way to make your first contribution to GoTaurus.

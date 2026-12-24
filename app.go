@@ -46,6 +46,12 @@ type App struct {
 	// HideBanner stops Run from printing the startup banner.
 	HideBanner bool
 
+	// Debug adds the real cause of an error to error responses, like
+	// Laravel's APP_DEBUG. Turn it on while developing only: the cause can
+	// contain private details such as SQL queries, file paths or stack
+	// traces.
+	Debug bool
+
 	mux        *http.ServeMux
 	middleware []MiddlewareFunc
 	routes     []RouteInfo
