@@ -1,5 +1,5 @@
 // Command hello is a small GoTaurus app that shows configuration, routing,
-// groups, middleware, JSON input and errors.
+// groups, middleware, JSON input, validation and errors.
 //
 // Run it with its own .env file:
 //
@@ -18,6 +18,7 @@ import (
 	"github.com/ibrarli/gotaurus"
 	"github.com/ibrarli/gotaurus/config"
 	"github.com/ibrarli/gotaurus/middleware"
+	"github.com/ibrarli/gotaurus/validate"
 )
 
 // Config holds the app's settings, read from the environment and .env.
@@ -28,9 +29,12 @@ type Config struct {
 	Port  int    `env:"APP_PORT" default:"8080"`
 }
 
+// CreateUser is the input for POST /api/users. c.Bind checks the rules in
+// its validate tags and answers 422 with a message per field if any fail.
 type CreateUser struct {
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	Name  string `json:"name" validate:"required|min:2|max:100"`
+	Email string `json:"email" validate:"required|email"`
+	Role  string `json:"role" validate:"in:admin,editor,viewer"`
 }
 
 func main() {
@@ -79,10 +83,12 @@ func main() {
 	api.Post("/users", func(c *gotaurus.Context) error {
 		var input CreateUser
 		if err := c.Bind(&input); err != nil {
-			return err
+			return err // bad JSON is a 400; failed rules are a 422
 		}
-		if input.Name == "" {
-			return gotaurus.Abort(http.StatusUnprocessableEntity, "The name field is required.")
+		if input.Email == "ada@example.com" {
+			// Checks that need a database can't be tags. Return the same
+			// error type and the client gets the same 422 shape.
+			return validate.Errors{{Field: "email", Rule: "unique", Message: "The email has already been taken."}}
 		}
 		return c.JSON(http.StatusCreated, input)
 	})

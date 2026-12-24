@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+
+	"github.com/ibrarli/gotaurus/validate"
 )
 
 // HTTPError is an error that carries an HTTP status code and a message that
@@ -74,7 +76,23 @@ type ErrorHandler func(c *Context, err error)
 // while developing:
 //
 //	{"message": "Internal Server Error", "error": "dial tcp 127.0.0.1:5432: connection refused"}
+//
+// validate.Errors, from Context.Bind or returned by a handler, sends 422
+// Unprocessable Entity with every field's messages, also like Laravel:
+//
+//	{"message": "The email field is required. (and 1 more error)",
+//	 "errors": {"email": ["The email field is required."], "name": ["..."]}}
 func DefaultErrorHandler(c *Context, err error) {
+	var invalid validate.Errors
+	if errors.As(err, &invalid) {
+		if c.Request.Method == http.MethodHead {
+			_ = c.NoContent(http.StatusUnprocessableEntity)
+			return
+		}
+		_ = c.JSON(http.StatusUnprocessableEntity, Map{"message": invalid.Error(), "errors": invalid.Map()})
+		return
+	}
+
 	code := http.StatusInternalServerError
 	message := http.StatusText(code)
 	cause := err

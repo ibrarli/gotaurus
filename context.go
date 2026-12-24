@@ -7,6 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
+
+	"github.com/ibrarli/gotaurus/validate"
 )
 
 // Context carries one request and its response through middleware and the
@@ -75,17 +78,35 @@ func (c *Context) Header(name string) string {
 	return c.Request.Header.Get(name)
 }
 
-// Bind decodes a JSON request body into v, which must be a pointer.
+// Bind decodes a JSON request body into v, which must be a pointer, then
+// checks v against the rules in its `validate` tags, like Laravel's
+// $request->validate():
 //
-// It returns an *HTTPError that a handler can return as is: 400 if the body
-// is empty or is not valid JSON for v, and 413 if the body is larger than
-// App.BodyLimit.
+//	type CreateUser struct {
+//		Name  string `json:"name" validate:"required|max:255"`
+//		Email string `json:"email" validate:"required|email"`
+//	}
 //
 //	var input CreateUser
 //	if err := c.Bind(&input); err != nil {
 //		return err
 //	}
+//
+// The error can be returned as is. It is a 400 if the body is empty or is
+// not valid JSON for v, a 413 if the body is larger than App.BodyLimit, and
+// validate.Errors if a rule fails, which DefaultErrorHandler sends as 422
+// with a message for each field. See package validate for the rules.
 func (c *Context) Bind(v any) error {
+	if err := c.decodeJSON(v); err != nil {
+		return err
+	}
+	if t := reflect.TypeOf(v); t.Kind() == reflect.Pointer && t.Elem().Kind() == reflect.Struct {
+		return validate.Struct(v)
+	}
+	return nil // a map or slice: no rules to check
+}
+
+func (c *Context) decodeJSON(v any) error {
 	if c.Request.Body == nil || c.Request.Body == http.NoBody {
 		return Abort(http.StatusBadRequest, "The request body is empty.")
 	}

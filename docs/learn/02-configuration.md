@@ -387,4 +387,4 @@ When you're done, run `gofmt -l .`, `go vet ./...` and `go test -race ./...`, th
 
 ---
 
-**Next lesson:** Validation: checking user input with Laravel-style rules like `required|email|max:255`.
+**Next lesson:** [Validation](03-validation.md): checking user input with Laravel-style rules like `required|email|max:255`.
