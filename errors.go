@@ -69,13 +69,19 @@ type ErrorHandler func(c *Context, err error)
 // An *HTTPError sends its own code and message. Any other error is a bug or
 // an outage, so it sends 500 with a generic message: the real error is
 // logged, never shown, because it may contain private details.
+//
+// When App.Debug is on, the response also carries the real cause, to help
+// while developing:
+//
+//	{"message": "Internal Server Error", "error": "dial tcp 127.0.0.1:5432: connection refused"}
 func DefaultErrorHandler(c *Context, err error) {
 	code := http.StatusInternalServerError
 	message := http.StatusText(code)
+	cause := err
 
 	var he *HTTPError
 	if errors.As(err, &he) {
-		code, message = he.Code, he.Message
+		code, message, cause = he.Code, he.Message, he.Internal
 	}
 
 	if code >= http.StatusInternalServerError {
@@ -88,5 +94,10 @@ func DefaultErrorHandler(c *Context, err error) {
 		_ = c.NoContent(code)
 		return
 	}
-	_ = c.JSON(code, Map{"message": message})
+
+	body := Map{"message": message}
+	if c.App().Debug && cause != nil {
+		body["error"] = cause.Error()
+	}
+	_ = c.JSON(code, body)
 }

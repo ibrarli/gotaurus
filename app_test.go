@@ -350,3 +350,18 @@ func TestUncleanPathRedirects(t *testing.T) {
 		t.Fatalf("Location = %q, want /users", loc)
 	}
 }
+
+func TestDebugShowsTheCause(t *testing.T) {
+	app := newApp()
+	app.Debug = true
+	app.Get("/db", func(c *gotaurus.Context) error { return errors.New("connection refused") })
+	app.Get("/bind", func(c *gotaurus.Context) error {
+		return gotaurus.Abort(400, "Bad input.").WithInternal(errors.New("unexpected EOF"))
+	})
+	app.Get("/missing", func(c *gotaurus.Context) error { return gotaurus.Abort(404) })
+
+	wantBody(t, send(app, "GET", "/db", ""), `{"error":"connection refused","message":"Internal Server Error"}`)
+	wantBody(t, send(app, "GET", "/bind", ""), `{"error":"unexpected EOF","message":"Bad input."}`)
+	// An Abort with no cause has nothing extra to show.
+	wantBody(t, send(app, "GET", "/missing", ""), `{"message":"Not Found"}`)
+}

@@ -155,6 +155,7 @@ if user == nil {
 - An error made with `Abort` sends its status and message.
 - Any other error sends a generic 500. The real error is logged and never shown to the client, because it may contain private details.
 - Unknown routes go through the same path, so 404s are JSON too.
+- While developing, set `app.Debug = true` to add the real cause to the response, like Laravel's `APP_DEBUG`. Keep it off in production.
 
 To change the format, set your own handler:
 
@@ -195,6 +196,66 @@ Built in, from `github.com/ibrarli/gotaurus/middleware`:
 
 Add them as `app.Use(middleware.Logger(), middleware.Recover())`, with Logger first so it also logs the 500s that Recover sends.
 
+## Configuration
+
+The `config` package reads settings from environment variables and `.env` files, like Laravel's `env()` and `config()`.
+
+```dotenv
+# .env (keep it out of git; commit a .env.example instead)
+APP_NAME="My App"
+APP_ENV=local
+APP_DEBUG=true
+APP_PORT=8080
+DATABASE_URL="postgres://localhost:5432/myapp"
+```
+
+Describe your settings as a struct. Each field names its variable, with an optional default or `required`:
+
+```go
+import "github.com/ibrarli/gotaurus/config"
+
+type Config struct {
+	Name    string        `env:"APP_NAME" default:"My App"`
+	Debug   bool          `env:"APP_DEBUG"`
+	Port    int           `env:"APP_PORT" default:"8080"`
+	Timeout time.Duration `env:"APP_TIMEOUT" default:"30s"`
+
+	Database struct {
+		URL string `env:"DATABASE_URL,required"`
+	}
+}
+
+func main() {
+	if err := config.LoadEnv(); err != nil { // reads .env, if there is one
+		log.Fatal(err)
+	}
+	var cfg Config
+	if err := config.Load(&cfg); err != nil {
+		log.Fatal(err)
+	}
+
+	app := gotaurus.New()
+	app.Debug = cfg.Debug
+	// ...
+	if err := app.Run(fmt.Sprintf(":%d", cfg.Port)); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+- **The real environment wins.** Variables set by your shell, Docker or hosting platform are never overwritten by a file, so production settings stay in control.
+- **Several files:** `config.LoadEnv(".env.local", ".env")`. The first file to set a variable wins.
+- **Typed and checked.** Fields can be strings, booleans, numbers, durations (`30s`), `[]byte` or comma-separated lists. If anything is missing or invalid, `Load` lists every problem at once and your app stops before it serves a single request:
+
+  ```
+  config: APP_PORT: "eighty" is not a valid int
+  config: DATABASE_URL is required
+  ```
+
+- **One quick value:** `config.Env("APP_NAME", "My App")` returns a variable or a fallback.
+
+In `.env` files, `#` starts a comment, double quotes allow escapes such as `\n`, single quotes keep text exactly as written, and `${NAME}` inserts another variable: `DB_URL="postgres://${DB_HOST}:5432/app"`.
+
 ## Running in production
 
 `app.Run(":8080")` starts a server with sensible timeouts and shuts down gracefully on Ctrl+C or `SIGTERM`: it stops taking new connections and waits up to `app.ShutdownTimeout` (10 seconds by default) for requests in progress.
@@ -205,6 +266,7 @@ Add them as `app.Use(middleware.Logger(), middleware.Recover())`, with Logger fi
 | `app.ShutdownTimeout` | 10s | How long shutdown waits for open requests |
 | `app.Logger` | `slog.Default()` | Logger for the app and built-in middleware |
 | `app.HideBanner` | `false` | Hide the startup banner |
+| `app.Debug` | `false` | Show the real cause of errors in responses (development only) |
 
 Need full control, for example TLS or your own timeouts? An app is an `http.Handler`, so pass it to your own server:
 
@@ -217,8 +279,8 @@ log.Fatal(srv.ListenAndServeTLS("cert.pem", "key.pem"))
 
 GoTaurus grows one step at a time. Each step adds a feature Laravel developers expect, in a way that feels natural in Go.
 
-- [x] **v0.1: Foundation.** Routing, groups, middleware, context, JSON, errors, graceful shutdown
-- [ ] Configuration and `.env` files
+- [x] **Foundation.** Routing, groups, middleware, context, JSON, errors, graceful shutdown
+- [x] **Configuration.** `.env` files, typed settings, debug mode
 - [ ] Validation with Laravel-style rules
 - [ ] Database: query builder and models
 - [ ] Migrations and seeders
@@ -235,6 +297,9 @@ Have an idea? [Open an issue](https://github.com/ibrarli/gotaurus/issues).
 ## Learn how it's built
 
 GoTaurus is also a learning project. The [docs/learn](docs/learn) folder walks through how each part of the framework works and why it's designed that way, starting with [Lesson 1: The foundation](docs/learn/01-foundation.md). If you've ever wondered what's inside a web framework, start there.
+
+1. [The foundation](docs/learn/01-foundation.md): `http.Handler`, routing, middleware, errors, graceful shutdown
+2. [Configuration](docs/learn/02-configuration.md): `.env` files, reflection and struct tags, debug mode
 
 ## Contributing
 
