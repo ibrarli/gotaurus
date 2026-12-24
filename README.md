@@ -116,7 +116,7 @@ app.Post("/users", func(c *gotaurus.Context) error {
 		Email string `json:"email"`
 	}
 	if err := c.Bind(&input); err != nil {
-		return err // 400 for bad JSON, 413 for a body that's too large
+		return err // 400 for bad JSON, 413 for a body that's too large, 422 for failed rules
 	}
 	return c.JSON(http.StatusCreated, input)
 })
@@ -133,6 +133,65 @@ app.Post("/users", func(c *gotaurus.Context) error {
 | `c.Get("user")`: a value set by middleware | `c.SetHeader("X-Total", "42")` |
 
 `c.Request` and `c.Response` give you the underlying `*http.Request` and `http.ResponseWriter` when you need them.
+
+## Validation
+
+Write Laravel-style rules in a `validate` tag. `c.Bind` checks them after decoding the JSON:
+
+```go
+type CreateUser struct {
+	Name  string `json:"name" validate:"required|min:2|max:100"`
+	Email string `json:"email" validate:"required|email"`
+	Age   *int   `json:"age" validate:"min:18"`
+	Role  string `json:"role" validate:"in:admin,editor,viewer"`
+}
+
+app.Post("/users", func(c *gotaurus.Context) error {
+	var input CreateUser
+	if err := c.Bind(&input); err != nil {
+		return err
+	}
+	// input is valid here
+})
+```
+
+When a rule fails, the client gets `422 Unprocessable Entity` in the same shape Laravel uses, so front-end form libraries that understand Laravel work unchanged:
+
+```json
+{
+  "message": "The name field is required. (and 1 more error)",
+  "errors": {
+    "name": ["The name field is required."],
+    "email": ["The email field must be a valid email address."]
+  }
+}
+```
+
+| Rule | Passes when the value is |
+|---|---|
+| `required` | present and not empty |
+| `email` | a valid email address |
+| `url` | a valid `http` or `https` URL |
+| `min:n` | at least `n`: characters for text, items for lists, the value for numbers |
+| `max:n` | at most `n`, measured the same way |
+| `between:a,b` | from `a` to `b`, measured the same way |
+| `in:a,b,c` | one of the listed values |
+| `alpha` | letters only |
+| `alpha_num` | letters and numbers only |
+| `alpha_dash` | letters, numbers, dashes and underscores only |
+
+- **Optional fields:** a field without `required` is only checked when it has a value, so `validate:"email"` allows an empty email.
+- **Zero values:** Go can't tell a missing number from `0`, so `required` rejects `0` and `false`. When `0` is a valid answer, use a pointer such as `*int`: `required` then means "was sent".
+- **Nested data:** nested structs and lists of structs are checked too, with keys like `address.city` and `items.0.name`.
+- **Checks that need a database**, such as "email already taken", can't be tags. Return the same error type, and the client gets the same 422:
+
+  ```go
+  return validate.Errors{{Field: "email", Rule: "unique", Message: "The email has already been taken."}}
+  ```
+
+- **Outside a request**, call `validate.Struct(&value)` directly.
+
+A typo in a rule, such as `validate:"emial"`, is a bug in your code, not in the user's input. It's reported as a 500, with the rule and field named in the log.
 
 ## Errors
 
@@ -281,7 +340,7 @@ GoTaurus grows one step at a time. Each step adds a feature Laravel developers e
 
 - [x] **Foundation.** Routing, groups, middleware, context, JSON, errors, graceful shutdown
 - [x] **Configuration.** `.env` files, typed settings, debug mode
-- [ ] Validation with Laravel-style rules
+- [x] **Validation.** Laravel-style rules in struct tags, 422 responses in Laravel's shape
 - [ ] Database: query builder and models
 - [ ] Migrations and seeders
 - [ ] `taurus` CLI, like Artisan: new projects, generators, `routes` list
@@ -300,6 +359,7 @@ GoTaurus is also a learning project. The [docs/learn](docs/learn) folder walks t
 
 1. [The foundation](docs/learn/01-foundation.md): `http.Handler`, routing, middleware, errors, graceful shutdown
 2. [Configuration](docs/learn/02-configuration.md): `.env` files, reflection and struct tags, debug mode
+3. [Validation](docs/learn/03-validation.md): a rule engine, Go's zero values, caching and benchmarks
 
 ## Contributing
 

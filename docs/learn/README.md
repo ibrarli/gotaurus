@@ -8,6 +8,7 @@ You'll get the most out of them if you know basic Go: variables, functions, stru
 |---|---|
 | [1. The foundation](01-foundation.md) | `http.Handler`, routing, the Context, errors, middleware, graceful shutdown and testing |
 | [2. Configuration](02-configuration.md) | `.env` files, a small parser, reflection and struct tags, and debug mode |
-| 3. Validation *(coming next)* | Checking user input with Laravel-style rules |
+| [3. Validation](03-validation.md) | A rule engine, Go's zero values, the nil interface trap, caching and benchmarks |
+| 4. Database *(coming next)* | Connecting to a database and a query builder |
 
 Each lesson ends with exercises. Solving them is a great way to make your first contribution to GoTaurus.

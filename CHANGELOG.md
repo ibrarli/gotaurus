@@ -16,3 +16,5 @@ Notable changes to GoTaurus are listed here. The format follows [Keep a Changelo
 - `middleware.Logger` and `middleware.Recover`.
 - `config` package: `LoadEnv` reads `.env` files, `Load` fills a settings struct from `env` and `default` struct tags, and `Env` reads one variable with a fallback.
 - `App.Debug`, which adds the real cause of an error to error responses while developing.
+- `validate` package: Laravel-style rules in `validate` struct tags (`required`, `email`, `url`, `min`, `max`, `between`, `in`, `alpha`, `alpha_num`, `alpha_dash`), with nested structs and lists, and errors keyed by JSON field name.
+- `Context.Bind` now checks `validate` rules after decoding, and `DefaultErrorHandler` sends `validate.Errors` as 422 in Laravel's `{"message", "errors"}` shape.
